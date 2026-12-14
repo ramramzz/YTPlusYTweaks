@@ -58,6 +58,12 @@ on:
         required: true
         default: false
 
+      enable_ytvo:
+        description: "Integrate YTVideoOverlay (always included with YouPiP/YouQuality)"
+        type: boolean
+        required: true
+        default: false
+
       enable_yougroupsettings:
         description: "Group Tweak Settings (YouGroupSettings)"
         type: boolean
@@ -134,7 +140,7 @@ jobs:
       - name: Hide sensitive inputs
         uses: levibostian/action-hide-sensitive-inputs@v1
         with:
-          exclude_inputs: bundle_id,display_name,enable_demc,enable_ryd,enable_youpip,enable_yq,enable_ytabconfig,enable_ytweaks,enable_yticons,enable_yougroupsettings,enable_ytuhd,enable_gonerino,info_note,tweak_version,sdk_version
+          exclude_inputs: bundle_id,display_name,enable_demc,enable_ryd,enable_youpip,enable_yq,enable_ytabconfig,enable_ytweaks,enable_yticons,enable_yougroupsettings,enable_ytuhd,enable_gonerino,enable_ytvo,info_note,tweak_version,sdk_version
 
       - name: Check if any tweaks are enabled
         id: check_tweaks
@@ -148,7 +154,8 @@ jobs:
              [ "${{ inputs.enable_ytweaks }}" = "true" ] || \
              [ "${{ inputs.enable_yticons }}" = "true" ] || \
              [ "${{ inputs.enable_yougroupsettings }}" = "true" ] || \
-             [ "${{ inputs.enable_gonerino }}" = "true" ]; then
+             [ "${{ inputs.enable_gonerino }}" = "true" ] || \
+             [ "${{ inputs.enable_ytvo }}" = "true" ]; then
             echo "enabled=true" >> $GITHUB_OUTPUT
             echo "Tweaks are enabled"
           else
@@ -379,6 +386,22 @@ jobs:
           cache_ytvo_hit: ${{ steps.cache_tweaks_step.outputs.cache_ytvo_hit }}
           theos_path: ${{ github.workspace }}/theos
           workspace: ${{ github.workspace }}
+
+      # YouPiP/YouQuality already produce ytvo.deb above; this covers the other cases
+      - name: Build YTVideoOverlay
+        if: inputs.enable_ytvo
+        env:
+          THEOS: ${{ github.workspace }}/theos
+        run: |
+          cd ${{ github.workspace }}
+          if [ -f ytvo.deb ]; then
+            echo "YTVideoOverlay already built"
+            exit 0
+          fi
+          [ -d YTVideoOverlay ] || git clone --quiet --depth=1 https://github.com/PoomSmart/YTVideoOverlay.git
+          cd YTVideoOverlay
+          make clean package DEBUG=0 FINALPACKAGE=1
+          mv packages/*.deb ${{ github.workspace }}/ytvo.deb
 
       - name: Download user-provided DEB(s) and DYLIB(s)
         if: inputs.custom_debs != ''
